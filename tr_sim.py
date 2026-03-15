@@ -1,9 +1,10 @@
-#Add an extra random startup delay of 1 second for 10% of the cars.
-# For folks looking at phones, or getting distracted by something else, 
-# we can simulate that with a random chance of an additional 1 second delay for each car. 
-# This will add some variability to the simulation and make it more realistic.
+#Now, do not change code in simulate_traffic_with_randomness function.
+#Just add code in the main to call this function for 1000 random GREEN_DURATION times.
 import random
 
+# create a debug level variable to control the amount of print statements
+DEBUG_LEVEL = 0
+# ... (simulate_traffic_with_randomness function remains unchanged here) ...
 def simulate_traffic_with_randomness(green_time, initial_delay, crossing_time, decay_rate=0.10, static_threshold=1.0):
     """
     Simulates cars with decaying startup delay, a conditional 1s static delay,
@@ -14,9 +15,10 @@ def simulate_traffic_with_randomness(green_time, initial_delay, crossing_time, d
     current_delay = initial_delay
     
     # Header for clarity
-    header = f"{'Car #':<6} | {'Startup Delay':<14} | {'Static Add':<10} | {'Random Add':<10} | {'Total Delay':<11} | {'Clears At':<10}"
-    print(header)
-    print("-" * len(header))
+    if DEBUG_LEVEL > 10: 
+        header = f"{'Car #':<6} | {'Startup Delay':<14} | {'Static Add':<10} | {'Random Add':<10} | {'Total Delay':<11} | {'Clears At':<10}"
+        print(header)
+        print("-" * len(header))
 
     while True:
         # 1. Static 1s delay if startup delay is < 1s
@@ -36,7 +38,9 @@ def simulate_traffic_with_randomness(green_time, initial_delay, crossing_time, d
             cars_passed += 1
             
             # Print row with all individual delay components
-            print(f"{cars_passed:<6} | {current_delay:<14.2f} | {static_add:<10.1f} | {random_add:<10.1f} | {total_reaction_time:<11.2f} | {this_finish_time:<10.2f}")
+            # move this print statemnet under a debug level check
+            if DEBUG_LEVEL > 10:                           
+                print(f"{cars_passed:<6} | {current_delay:<14.2f} | {static_add:<10.1f} | {random_add:<10.1f} | {total_reaction_time:<11.2f} | {this_finish_time:<10.2f}")
             
             # Next car reacts from the moment THIS car starts moving
             current_car_start_at = this_start_time
@@ -46,15 +50,76 @@ def simulate_traffic_with_randomness(green_time, initial_delay, crossing_time, d
             
     return cars_passed
 
-# --- Programmable Variables ---
-GREEN_DURATION   = 30.0   # Extended the time for a better look at the random effect
-INITIAL_DELAY    = 2.0    
-STATIC_THRESHOLD = 1.0    
-CROSS_TIME       = 3.0    
-DECAY            = 0.10   
+if __name__ == "__main__":
+    trials = 1000
+    cars_passed_list = []
+    green_time_list = []
+    throughputs = []
+    throughputs_records = {}
 
-total = simulate_traffic_with_randomness(GREEN_DURATION, INITIAL_DELAY, CROSS_TIME, DECAY, STATIC_THRESHOLD)
+    for i in range(trials):
+        # Generate a random green duration for each trial
+        random_green = random.uniform(20.0, 240.0)
+        
+        # Call the existing function with your programmable parameters
+        count = simulate_traffic_with_randomness(
+            green_time=random_green, 
+            initial_delay=2.0, 
+            crossing_time=3.0, 
+            decay_rate=0.10, 
+            static_threshold=1.0
+        )
+        cars_passed_list.append(count)
+        green_time_list.append(random_green)
+        #calculate throughput per second for this trial and print it
+        throughputs.append(round(count / random_green, 2))
+        if throughputs[-1] not in throughputs_records:
+            throughputs_records[throughputs[-1]] = []
+        throughputs_records[throughputs[-1]].append([count, random_green])
+        # print if debug level > 5
+        if DEBUG_LEVEL > 5:
+            print(f"Trial {i+1}: Green Duration = {random_green:.2f} seconds, Cars Passed = {count}, Throughput = {throughputs[-1]:.2f} cars/sec")
 
-print("-" * 70)
-print(f"Total Throughput: {total} cars")
+    # 
+    avg_throughput = sum(throughputs) / trials
+    print(f"\nAverage Throughput: {avg_throughput:.2f} cars/sec")
+
+    # Summary Statistics      
+    print(f"\nSimulation Summary over {trials} Trials")
+    print(f"---------------------------------------")
+    #avg_throughput = sum(all_results) / trials
+    #print(f"Average Throughput: {avg_throughput:.2f} cars") I dont see a value in this stat
+    #print the records from throughputs_records for the max throughput  
+    max_throughput = max(throughputs)
+    print(f"Max Throughput:     {max_throughput:.2f} cars/sec")    
+    for record in throughputs_records[max_throughput]:
+        print(f"  Cars Passed: {record[0]}, Green Duration: {record[1]:.2f} seconds")
+    #print the records from throughputs_records for the min throughput    
+    min_throughput = min(throughputs)
+    print(f"Min Throughput:     {min_throughput:.2f} cars/sec")
+    for record in throughputs_records[min_throughput]:
+        print(f"  Cars Passed: {record[0]}, Green Duration: {record[1]:.2f} seconds")
+    # print the most common throughput and its records
+    most_common_throughput = max(throughputs_records, key=lambda k: len(throughputs_records[k]))
+    print(f"Most Common Throughput: {most_common_throughput:.2f} cars/sec")
+    for record in throughputs_records[most_common_throughput]:
+        print(f"  Cars Passed: {record[0]}, Green Duration: {record[1]:.2f} seconds")
+    
+    #plot a graph of the throughputs using matplotlib
+    import matplotlib.pyplot as plt
+    plt.hist(throughputs, bins=20, edgecolor='black')
+    plt.title('Distribution of Throughputs')
+    # add a vertical line for the average throughput
+    plt.axvline(avg_throughput, color='red', linestyle='dashed', linewidth=1)
+    plt.xlabel('Throughput (cars/sec)')
+    plt.ylabel('Frequency')
+    plt.grid(axis='y', alpha=0.75)
+    plt.show()
+    #plot a graph of the throughputs using matplotlib with a scatter plot of throughput vsgreen duration
+    plt.scatter(green_time_list, throughputs, alpha=0.5)
+    plt.title('Throughput vs Green Duration')
+    plt.xlabel('Green Duration (seconds)')
+    plt.ylabel('Throughput (cars/sec)')
+    plt.grid()
+    plt.show()
 
