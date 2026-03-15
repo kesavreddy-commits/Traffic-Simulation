@@ -1,9 +1,19 @@
-#Now, do not change code in simulate_traffic_with_randomness function.
-#Just add code in the main to call this function for 1000 random GREEN_DURATION times.
+# This Python script simulates traffic processes at green lights, modeling how cars pass
+# based on startup delays, randomness, and other effects. 
+# It runs 1,000 trials with random green durations (10-90 seconds), calculating cars passed and throughput (cars/second).
+# Some key features include decaying reaction times, a 10% chance of extra delays, and adjustments for cars at different speeds.
+# Outputs include average, max, min, and most common throughput.
+# Finally, it visualizes results via a plot of throughput vs. green time.
+
+
+
+# Add extra time for the tail cars to travel the extra distance.
+# Tail cars cross the distance faster than the head cars. Becasue they catch up speed.
+# but it can change a left-right turnings vs stright, street vs expressway, etc.
 import random
 
 # create a debug level variable to control the amount of print statements
-DEBUG_LEVEL = 0
+DEBUG_LEVEL = 5
 # ... (simulate_traffic_with_randomness function remains unchanged here) ...
 def simulate_traffic_with_randomness(green_time, initial_delay, crossing_time, decay_rate=0.10, static_threshold=1.0):
     """
@@ -21,15 +31,26 @@ def simulate_traffic_with_randomness(green_time, initial_delay, crossing_time, d
         print("-" * len(header))
 
     while True:
-        # 1. Static 1s delay if startup delay is < 1s
-        static_add = 1.0 if current_delay < static_threshold else 0.0
+        # 1. A min of static delay added for sure
+        static_add = static_threshold if current_delay < static_threshold else 0.0
         
         # 2. Random 1s delay (10% chance)
         random_add = 1.0 if random.random() < 0.10 else 0.0
-        
+                
+        # Add extra time for each subsequent car to account for extra distance
+        # It takes approximately 1.02 seconds to cross one car length at a speed of 10 mph, 
+        # 0.51 seconds at 20mph, 0.34 seconds at 30 mph, and 0.17 seconds at 60 mph.
+        # So, 1.02 second for first 2 cars, 0.51 second for next 3 cars, and 0.34 second for the rest of the cars.
+        if cars_passed < 2:
+            time_to_reach_light = (cars_passed) * 1.02
+        elif cars_passed < 5:
+            time_to_reach_light = (cars_passed - 2) * 0.51
+        else:
+            time_to_reach_light = (cars_passed - 5) * 0.34
+
         # Calculate total delay for this specific car
-        total_reaction_time = current_delay + static_add + random_add
-        
+        total_reaction_time = current_delay + static_add + random_add + time_to_reach_light
+
         # Timing logic
         this_start_time = current_car_start_at + total_reaction_time
         this_finish_time = this_start_time + crossing_time
@@ -59,7 +80,7 @@ if __name__ == "__main__":
 
     for i in range(trials):
         # Generate a random green duration for each trial
-        random_green = random.uniform(20.0, 240.0)
+        random_green = random.uniform(10.0, 90.0)
         
         # Call the existing function with your programmable parameters
         count = simulate_traffic_with_randomness(
@@ -67,7 +88,7 @@ if __name__ == "__main__":
             initial_delay=2.0, 
             crossing_time=3.0, 
             decay_rate=0.10, 
-            static_threshold=1.0
+            static_threshold=0.20
         )
         cars_passed_list.append(count)
         green_time_list.append(random_green)
@@ -97,13 +118,15 @@ if __name__ == "__main__":
     #print the records from throughputs_records for the min throughput    
     min_throughput = min(throughputs)
     print(f"Min Throughput:     {min_throughput:.2f} cars/sec")
-    for record in throughputs_records[min_throughput]:
-        print(f"  Cars Passed: {record[0]}, Green Duration: {record[1]:.2f} seconds")
-    # print the most common throughput and its records
+    if DEBUG_LEVEL > 5:
+        for record in throughputs_records[min_throughput]:
+            print(f"  Cars Passed: {record[0]}, Green Duration: {record[1]:.2f} seconds")
+    # print the most common throughput and its records    
     most_common_throughput = max(throughputs_records, key=lambda k: len(throughputs_records[k]))
     print(f"Most Common Throughput: {most_common_throughput:.2f} cars/sec")
-    for record in throughputs_records[most_common_throughput]:
-        print(f"  Cars Passed: {record[0]}, Green Duration: {record[1]:.2f} seconds")
+    if DEBUG_LEVEL > 5:
+       for record in throughputs_records[most_common_throughput]:
+          print(f"  Cars Passed: {record[0]}, Green Duration: {record[1]:.2f} seconds")
     
     #plot a graph of the throughputs using matplotlib
     import matplotlib.pyplot as plt
